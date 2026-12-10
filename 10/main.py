@@ -1,5 +1,6 @@
 import os
 import numpy as np
+import math
 
 INF = np.inf
 directions = [(-1, 0), (0, 1), (1, 0), (0, -1)]
@@ -92,65 +93,72 @@ def solve(filename):
             ret.append(point[1])
         return ret
 
+    def distance_from_shelter(point, grid_id):
+        distance = 0
+        for i in range(len(point) // 2):
+            distance += progress_maps[grid_id][point[i * 2]][point[i * 2 + 1]] ** 2
+        return round(math.sqrt(distance))
+
     solution = 1
     for i, grid in enumerate(grids):
-        if i == 10:
-            continue
         robots = list(heading[i].keys())
         shelters = list(heading[i].values())
 
         assert(len(robots) == len(shelters))
 
-        dimensions = [row, col] * len(robots)
+        hyper_state_list = []
+        for r in robots:
+            hyper_state_list.append(r[0])
+            hyper_state_list.append(r[1])
+        goal_list = []
+        for s in shelters:
+            goal_list.append(s[0])
+            goal_list.append(s[1])
+        hyper_state = tuple(hyper_state_list)
+        goal = tuple(goal_list)
 
-        #routes = recursive_grid_init(dimensions, INF)
-        sparse_routes = {}
+        frontier = [(hyper_state, distance_from_shelter(hyper_state, i), 0)]
+        seen = set()
+        seen.add(hyper_state)
 
-        robots_hyper_index = hyper_index_from(robots)
+        found = False
+        while not found:
+            next = None
+            best_priority = INF
+            step_count = -1
+            for j, (position, distance, steps) in enumerate(frontier):
+                if distance + steps < best_priority:
+                    best_priority = distance + steps
+                    next = position
+                    step_count = steps
+                    next_id = j
 
-        checked = set()
-        to_check = set([tuple(robots_hyper_index)])
+            frontier.pop(next_id)
+            for direction in directions:
+                neighbour = []
+                for dim in range(len(hyper_state) // 2):
+                    row = next[2 * dim]
+                    col = next[2 * dim + 1]
+                    if grid[row + direction[0]][col + direction[1]] == '#':
+                        neighbour += [row, col]
+                    else:
+                        neighbour += [row + direction[0], col + direction[1]]
+                neighbour = tuple(neighbour)
+                if neighbour == goal:
+                    solution *= step_count + 1
+                    print(step_count + 1)
+                    found = True
+                    break
+                if neighbour not in seen:
+                    seen.add(neighbour)
+                    frontier.append((neighbour, distance_from_shelter(neighbour, i), step_count + 1))
 
-        #set_at_index(routes, shelter_hyper_index, 0)
-        sparse_routes[tuple(robots_hyper_index)] = np.uint8(0)
-        step = 0
-        #while get_at_index(routes, hyper_index_from(shelters)) == INF:
-        goal = tuple(hyper_index_from(shelters))
-        while not goal in to_check: #sparse_get_at_index(sparse_routes, tuple(hyper_index_from(shelters))) == INF:
-            step += 1
-            print(f"Step {step}: {len(to_check)} possible positions")
-            new_to_check = set()
-            for field in to_check:
-                checked.add(tuple(field))
-                #route_here = get_at_index(routes, field)
-                #route_here = sparse_get_at_index(sparse_routes, tuple(field))
-                for direction in directions:
-                    new_position = []
-                    for robot_id in range(len(robots)):
-                        current_position = (field[2 * robot_id], field[2 * robot_id + 1])
-                        if grid[current_position[0] + direction[0]][current_position[1] + direction[1]] != '#':
-                            new_position.append(current_position[0] + direction[0])
-                            new_position.append(current_position[1] + direction[1])
-                        else:
-                            new_position.append(current_position[0])
-                            new_position.append(current_position[1])
-                    if tuple(new_position) not in checked:
-                        new_to_check.add(tuple(new_position))
-
-                        #if get_at_index(routes, new_position) > route_here + 1:
-                        #if sparse_get_at_index(sparse_routes, tuple(new_position)) > route_here + 1:
-                            #set_at_index(routes, new_position, route_here + 1)
-                            #sparse_routes[tuple(new_position)] = route_here + np.uint8(1)
-            #checked.clear()
-            #checked = to_check
-            to_check = new_to_check
-        #print(get_at_index(routes, hyper_index_from(shelters)))
-        print(step)#sparse_get_at_index(sparse_routes, tuple(hyper_index_from(shelters))))
-        solution *= step#sparse_get_at_index(sparse_routes, tuple(hyper_index_from(shelters)))
     print(solution)
+                
+
 
 
         
 if __name__ == "__main__":
-    #solve("test.in")
+    solve("test.in")
     solve("input.in")
